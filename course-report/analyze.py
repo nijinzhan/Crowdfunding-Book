@@ -9,7 +9,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.ticker import FuncFormatter, PercentFormatter
+from matplotlib.ticker import PercentFormatter
 import numpy as np
 from openpyxl import load_workbook
 import pandas as pd
@@ -70,6 +70,7 @@ def usd_projects(frame, country_available):
         raise ValueError("Goals must be positive and pledges nonnegative.")
     frame["success"] = frame["outcome"].eq("successful").astype(int)
     frame["log_goal"] = np.log2(frame["goal"])
+    frame["funding_ratio"] = frame["pledged"] / frame["goal"]
     return frame
 
 
@@ -83,15 +84,19 @@ def goal_bands(final, cuts=None):
 
 def summarize(frame, cuts):
     bands = pd.cut(frame["goal"], [-np.inf, *cuts, np.inf], labels=["Q1", "Q2", "Q3", "Q4"])
-    table = frame.groupby(bands, observed=False).agg(
+    groups = frame.groupby(bands, observed=False)
+    table = groups.agg(
         projects=("success", "size"),
         successful=("success", "sum"),
         success_rate=("success", "mean"),
         median_goal_usd=("goal", "median"),
         median_pledged_usd=("pledged", "median"),
+        median_funding_ratio=("funding_ratio", "median"),
     )
-    table["pledged_q25_usd"] = frame.groupby(bands, observed=False)["pledged"].quantile(0.25)
-    table["pledged_q75_usd"] = frame.groupby(bands, observed=False)["pledged"].quantile(0.75)
+    table["pledged_q25_usd"] = groups["pledged"].quantile(0.25)
+    table["pledged_q75_usd"] = groups["pledged"].quantile(0.75)
+    table["funding_ratio_q25"] = groups["funding_ratio"].quantile(0.25)
+    table["funding_ratio_q75"] = groups["funding_ratio"].quantile(0.75)
     for band, row in table.iterrows():
         if row["projects"]:
             low, high = proportion_confint(
@@ -103,9 +108,9 @@ def summarize(frame, cuts):
 
 
 def funding_charts(table, folder):
-    figure, (rates, pledges) = plt.subplots(1, 2, figsize=(9.6, 3.55), layout="constrained")
+    figure, (rates, completion) = plt.subplots(1, 2, figsize=(9.6, 3.55), layout="constrained")
     figure.set_facecolor("white")
-    for axis in (rates, pledges):
+    for axis in (rates, completion):
         axis.set_axisbelow(True)
         axis.grid(axis="y", color="#e0e7eb", linewidth=0.7)
         axis.spines[["top", "right", "left"]].set_visible(False)
@@ -121,18 +126,21 @@ def funding_charts(table, folder):
     rates.errorbar(table.index, rate_values, yerr=errors, fmt="none", color="#243949", capsize=3)
     rates.set_ylim(0, 1)
     rates.yaxis.set_major_formatter(PercentFormatter(1))
-    rates.set_title("A   Reached the funding goal", loc="left", weight="bold", pad=10)
+    rates.set_title("A   Share of projects meeting their goal", loc="left", weight="bold", pad=10)
     for i, (rate, high) in enumerate(zip(rate_values, table["rate_ci95_high"])):
         rates.text(i, high + 0.027, f"{rate:.1%}", ha="center", fontsize=9, color="#243949")
 
-    amounts = table["median_pledged_usd"]
-    pledges.bar(table.index, amounts, color=COLORS, width=0.6)
-    pledges.set_title("B   Median amount pledged", loc="left", weight="bold", pad=10)
-    pledges.set_ylim(0, max(amounts.max(), 1) * 1.22)
-    pledges.yaxis.set_major_formatter(FuncFormatter(lambda x, _: f"${x:,.0f}"))
-    for i, value in enumerate(amounts):
-        pledges.text(i, value + amounts.max() * 0.025, f"${value:,.0f}", ha="center",
-                     fontsize=9, color="#243949")
+    ratios = table["median_funding_ratio"]
+    max_ratio = float(ratios.max())
+    completion.bar(table.index, ratios, color=COLORS, width=0.6)
+    completion.set_title("B   Median share of goal raised", loc="left", weight="bold", pad=10)
+    completion.set_ylim(0, max(max_ratio * 1.22, 0.01))
+    completion.yaxis.set_major_formatter(PercentFormatter(1))
+    if completion.get_ylim()[1] >= 1:
+        completion.axhline(1, color="#536673", linestyle="--", linewidth=1.0)
+    for i, value in enumerate(ratios):
+        completion.text(i, value + max_ratio * 0.03, f"{value:.2%}", ha="center",
+                        fontsize=9, color="#243949")
     figure.savefig(folder / "funding-outcomes.png", dpi=220, facecolor="white")
     plt.close(figure)
 
@@ -200,12 +208,13 @@ def markdown_table(table, cuts):
     labels = [f"≤ {cuts[0]:,.0f}", f"({cuts[0]:,.0f}, {cuts[1]:,.0f}]",
               f"({cuts[1]:,.0f}, {cuts[2]:,.0f}]", f"> {cuts[2]:,.0f}"]
     lines = [
-        "| 目标额（美元） | 项目数 | 成功数 | 达标率（95% CI） | 认缴额中位数（美元） |",
-        "|---|---:|---:|---:|---:|",
+        "| 目标额（美元） | 项目数 | 成功数 | 达标率（95% CI） | 目标完成比例中位数 | 认缴额中位数（美元） |",
+        "|---|---:|---:|---:|---:|---:|",
     ]
     for label, row in zip(labels, table.itertuples()):
         lines.append(f"| {label} | {row.projects} | {row.successful} | {row.success_rate:.1%}"
                      f"（{row.rate_ci95_low:.1%}–{row.rate_ci95_high:.1%}）"
+                     f" | {row.median_funding_ratio:.2%}"
                      f" | {row.median_pledged_usd:,.2f} |")
     return "\n".join(lines)
 
@@ -230,6 +239,8 @@ def analyze_teaching(path, folder):
         "# 教学样本复算结果",
         f"主样本为美国美元项目中的成功和失败记录（{len(final)} 条）。"
         f"纳入取消后为 {len(with_canceled)} 条，仍沿用主样本的金额边界。",
+        "每个项目的目标完成比例为最终认缴额除以本项目目标额。按组汇报项目比例的中位数，"
+        "其中 100% 表示刚好达到目标。达标率衡量该组被判为成功的项目占比。",
         "## 目标额分组",
         markdown_table(main, cuts),
         "## 取消计为未成功",
@@ -238,8 +249,8 @@ def analyze_teaching(path, folder):
         f"目标额四分位与达标状态的卡方统计量为 {test.statistic:.2f}（p={test.pvalue:.3g}）。"
         f"全样本月份检验 p={month_test.pvalue:.3f}。",
         "## 类别内比较",
-        "用总体分组边界比较样本最大的三个主类别。认缴额取中位数。",
-        "| 类别 | 最低组成功数/项目数 | 最高组成功数/项目数 | 认缴额中位数（最低 → 最高，美元） |",
+        "用总体分组边界比较样本最大的三个主类别。",
+        "| 类别 | 最低组成功数/项目数 | 最高组成功数/项目数 | 目标完成比例中位数（最低 → 最高） |",
         "|---|---:|---:|---:|",
     ]
     for name in final["parent"].value_counts().head(3).index:
@@ -247,7 +258,7 @@ def analyze_teaching(path, folder):
         lo, hi = grouped.loc["Q1"], grouped.loc["Q4"]
         parts[-1] += (
             f"\n| {name} | {int(lo.successful)}/{int(lo.projects)} | {int(hi.successful)}/{int(hi.projects)}"
-            f" | {lo.median_pledged_usd:,.2f} → {hi.median_pledged_usd:,.2f} |"
+            f" | {lo.median_funding_ratio:.2%} → {hi.median_funding_ratio:.2%} |"
         )
     parts.extend([
         "## 回归检查",
@@ -299,6 +310,7 @@ def analyze_external(frame, folder, title, source_label, source_rows, include_fi
         f"分析范围为{scope}中的成功或失败项目，共 {len(final):,} 条。"
         f"成功数为 {final['success'].sum():,}。另有 {len(usd) - len(final):,} 条同口径项目"
         "处于取消、暂停、进行中或未知状态，未进入分母。金额采用同币种的原始字段。",
+        "每个项目的目标完成比例为最终认缴额除以本项目目标额，再按组取中位数。",
         "## 按本样本的四分位分组",
         markdown_table(table, cuts),
     ]
