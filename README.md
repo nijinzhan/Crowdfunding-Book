@@ -13,6 +13,7 @@
 - [达标率与目标完成比例对照](course-report/results/funding-outcomes.png) · [全有或全无收款机制](course-report/results/funding-mechanism.png)
 - [公开 Kickstarter 样本复核](course-report/results/kickstarter-2018/results.md)
 - [科技样本 K-means 复核](course-report/results/kickstarter-2018-clusters-2features/cluster-review.md)
+- [未调整的卡方关联检验表](course-report/results/association-review/unadjusted-tests.csv)
 - [图文分析导览（HTML）](course-report/分析过程与结论.html)
 - [仅用目标额与筹资时长的更新版工作簿](course-report/Copy%20of%20CrowdfundingBook_%E8%81%9A%E7%B1%BB%E6%9B%B4%E6%96%B0%E7%89%88.xlsx)
 
@@ -38,6 +39,14 @@ python course-report/cluster_analysis.py
 ```sh
 python course-report/technology_cluster_analysis.py path/to/kickstarter-projects.zip
 ```
+
+复算 HTML 中的目标组、类别和月份卡方检验及实际/期望计数示例：
+
+```sh
+python course-report/association_review.py path/to/kickstarter-projects.zip
+```
+
+卡方是未调整的逐项关联检验，不能控制其他因素；Logistic 回归才在各自模型中加入时长、月份、类别和年份。原作业全部成败项目的月份检验 n=929、p=0.886；美国美元成败子样本为 n=710、p=0.882，两者分母不同。
 
 脚本筛选 2018-01 快照中的美国美元 Technology 项目，使用目标额和筹资时长，不用简介长度；比较 k=2–10，轮廓系数按固定的 4,000 行样本计算。结果写入 `course-report/results/kickstarter-2018-clusters-2features/`。
 
