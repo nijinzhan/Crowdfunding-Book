@@ -1,0 +1,25 @@
+parent,sub-category,total,success,failed
+film & video,animation,34,21,10
+film & video,documentary,60,34,21
+film & video,drama,37,22,12
+film & video,science fiction,14,5,9
+film & video,shorts,16,9,5
+film & video,television,17,11,3
+food,food trucks,46,22,20
+games,mobile games,13,4,8
+games,video games,35,17,15
+journalism,audio,4,4,0
+music,electric music,18,10,8
+music,indie rock,45,23,19
+music,jazz,17,10,6
+music,metal,7,4,3
+music,rock,85,49,30
+music,world music,3,3,0
+photography,photography books,42,26,11
+publishing,fiction,17,9,7
+publishing,nonfiction,21,13,6
+publishing,radio & podcasts,8,4,4
+publishing,translations,21,14,7
+technology,wearables,45,28,16
+technology,web,51,36,12
+theater,plays,344,187,132
