@@ -1,4 +1,58 @@
 # Crowdfunding-Book
+
+## 互联网金融期末报告
+
+**网络众筹的筹资门槛与融资表现**
+
+在 710 个美国美元项目中，最高目标组的达标率低于最低目标组（34.3% 对 81.7%），认缴额中位数更高（96,756 美元对 6,999.50 美元）。Kickstarter 的全有或全无规则使“获得多少资金承诺”和“是否跨过收款门槛”成为两个不同的问题。本文新增的分析把两项指标并列，结合类别内比较、回归和取消项目的口径检查，判断该现象是否依赖样本构成或分母定义。
+
+以 18,058 个真实 Kickstarter 科技项目复核时，最高目标组的达标率仍低于最低组（15.6% 对 35.7%），认缴额中位数在第三组达到 1,311 美元，在最高组回落至 517 美元。两份数据中可复现的是高目标组较低的达标率。认缴规模随目标金额变化的形态取决于样本。
+
+- [期末报告（Word）](course-report/网络众筹的筹资门槛与融资表现.docx)
+- [复算结果与分母检查](course-report/results/results.md) · [主表 CSV](course-report/results/goal-quartiles.csv)
+- [达标率与认缴额对照](course-report/results/funding-outcomes.png) · [全有或全无收款机制](course-report/results/funding-mechanism.png)
+- [公开 Kickstarter 样本复核](course-report/results/kickstarter-2018/results.md)
+
+### 复算
+
+使用 Python 3.13。在仓库根目录运行：
+
+```sh
+python -m pip install -r course-report/requirements.txt
+python course-report/analyze.py
+```
+
+脚本从原工作簿的 `Crowdfunding` 表读取 1,000 条教学记录，默认写入 `course-report/results/`。可用 `--workbook` 指定其他位置的工作簿，用 `--out` 指定输出目录。
+
+- 主分析保留国家为美国、币种为美元且状态为成功或失败的项目。达标率的分母为成功加失败，认缴额用两种状态合并后的中位数。四分位边界为 3,900、7,750 和 71,175 美元。
+- 分母检查将取消项目记为未成功，沿用原金额分界。进行中项目没有最终结果，在两种口径下均排除。
+- 基准回归控制时长和上线月份，再依次加入主类别和上线年份。新闻类的 4 个项目均成功，无法稳定估计其类别系数，所以普通 Logistic 对比使用相同的其余 706 条记录。样条比较检验恒定的对数目标额斜率是否适合这份样本。
+- Excel 的基础作业标签延续 README 任务。分类列用公式拆分，支持者统计附有中位数与离散度的解释。旧金额分段表按题设对原始金额计数，混合币种。期末报告的金额比较使用美元子样本。
+
+### 真实项目复核
+
+从 [Kaggle Kickstarter Projects](https://www.kaggle.com/datasets/kemical/kickstarter-projects) 下载公开压缩包，或解压得到 `ks-projects-201801.csv`。归档的 SHA-256 为 `45f383e936e5e719c031725dde9aadf06b3f3b30d13f2d5f66adbb4664e44147`。复算使用 2018-01 快照，筛选 `Technology`、美国、美元及成功或失败状态，直接比较同币种的原始目标额与认缴额。
+
+```sh
+python course-report/analyze.py --kickstarter-snapshot path/to/kickstarter-projects.zip
+```
+
+该命令生成真实样本自己的四分位表和对照图，并在 Markdown 结果中报告沿用教学样本金额边界的比较。源数据的下载入口与许可见发布页。
+
+### 课程指定的 IEEE 数据
+
+[IEEE DataPort 的科技类 Kickstarter 数据](https://doi.org/10.21227/8wdb-bm65)有 16,851 个项目。发布页列明压缩包需要订阅权限。上述真实项目结果来自公开 Kickstarter 快照。取得课程指定文件并核对数据字典后，可以用下列入口复算 IEEE 数据。
+
+将每个项目整理为一行 UTF-8 CSV，列名为 `goal`（目标额）、`pledged`（最终认缴额）、`outcome`（项目状态）、`currency`（上述金额的同一原币种）。有国家字段时保留为 `country`（ISO 两位代码），有项目 ID 时保留为 `id`。先对照原数据字典确定金额单位和状态映射。成功/失败需要与达标规则一致。只提供美元而没有国家字段时，复核范围为美元项目。
+
+```sh
+python course-report/analyze.py --ieee-csv path/to/mapped-projects.csv
+```
+
+外部结果默认写入 `course-report/external-results/`。分组按外部美元样本自己的目标额四分位计算，比较两项指标的方向，并报告实际分组边界。该数据的验证范围是科技类项目。
+
+## 原始课程作业
+
 Background
 Crowdfunding platforms like Kickstarter and Indiegogo have been growing in success and popularity since the late 2000s. From independent content creators to famous celebrities, more and more people are using crowdfunding to launch new products and generate buzz, but not every project has found success.
 
