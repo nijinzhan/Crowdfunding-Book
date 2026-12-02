@@ -12,6 +12,8 @@
 - [复算结果与分母检查](course-report/results/results.md) · [主表 CSV](course-report/results/goal-quartiles.csv)
 - [达标率与目标完成比例对照](course-report/results/funding-outcomes.png) · [全有或全无收款机制](course-report/results/funding-mechanism.png)
 - [公开 Kickstarter 样本复核](course-report/results/kickstarter-2018/results.md)
+- [图文分析导览（HTML）](course-report/分析过程与结论.html)
+- [仅用目标额与筹资时长的更新版工作簿](course-report/Copy%20of%20CrowdfundingBook_%E8%81%9A%E7%B1%BB%E6%9B%B4%E6%96%B0%E7%89%88.xlsx)
 
 ### 复算
 
@@ -21,6 +23,14 @@
 python -m pip install -r course-report/requirements.txt
 python course-report/analyze.py
 ```
+
+教学样本 K-means 的补充复核（目标额 + 筹资时长，不使用简介长度；比较 k=2–10）：
+
+```sh
+python course-report/cluster_analysis.py
+```
+
+结果写入 `course-report/results/teaching-clusters-2features/`，包括轮廓系数比较、k=4 群组画像、项目分群明细及图表。轮廓系数最高的 k 用作候选；若相邻 k 分数接近，还结合可解释性和重跑稳定性决定展示粒度，并保留较简洁分组作为敏感性对照。
 
 脚本从原工作簿的 `Crowdfunding` 表读取 1,000 条教学记录，默认写入 `course-report/results/`。可用 `--workbook` 指定其他位置的工作簿，用 `--out` 指定输出目录。
 
